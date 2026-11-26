@@ -22,7 +22,7 @@ from core.degradations import (
     degrade_blind,
     degrade_known,
 )
-from core.images import array_to_pil, list_sample_images, load_image
+from core.images import array_to_pil, frames_to_gif, list_sample_images, load_image
 from core.metrics import MetricResult, evaluate_restoration
 from core.restorers import diffusion, inverse, wiener
 
@@ -316,6 +316,10 @@ def render_results(results: dict) -> None:
         },
     )
 
+    if results.get("diffusion_gif"):
+        with st.expander("Diffusion Progression", expanded=True):
+            st.image(results["diffusion_gif"], width=256)
+
 
 def sample_picker(samples: list[Path]) -> Path:
     if (
@@ -509,6 +513,7 @@ def main() -> None:
 
     if run_clicked:
         with st.spinner("Running restoration methods..."):
+            frames = [degraded_img]
             if regime == "Known Degradation":
                 inv_out, inv_t = run_timed(
                     inverse.restore, degraded_img, blur, noise, inverse.InverseParams()
@@ -522,7 +527,10 @@ def main() -> None:
                     blur,
                     noise,
                     diffusion.DiffusionParams(
-                        guidance_scale=guidance_scale, num_steps=dps_steps, seed=seed
+                        guidance_scale=guidance_scale,
+                        num_steps=dps_steps,
+                        seed=seed,
+                        on_step=frames.append,
                     ),
                 )
             else:
@@ -542,13 +550,17 @@ def main() -> None:
                     diffusion.restore_blind,
                     degraded_img,
                     diffusion.BlindDiffusionParams(
-                        strength=strength, num_steps=sdedit_steps, seed=seed
+                        strength=strength,
+                        num_steps=sdedit_steps,
+                        seed=seed,
+                        on_step=frames.append,
                     ),
                 )
 
             st.session_state["results"] = {
                 "regime": regime,
                 "degraded_metrics": evaluate_restoration(clean_img, degraded_img),
+                "diffusion_gif": frames_to_gif(frames),
                 "methods": [
                     (
                         "Inverse Filter",

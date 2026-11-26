@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -13,6 +14,7 @@ class DiffusionParams:
     guidance_scale: float = 0.8
     num_steps: int = 100
     seed: int | None = None
+    on_step: Callable[[np.ndarray], None] | None = None
 
 
 @dataclass
@@ -20,6 +22,7 @@ class BlindDiffusionParams:
     strength: float = 0.4
     num_steps: int = 50
     seed: int | None = None
+    on_step: Callable[[np.ndarray], None] | None = None
 
 
 def restore(
@@ -36,6 +39,7 @@ def restore(
         guidance_scale=params.guidance_scale,
         num_steps=params.num_steps,
         seed=params.seed,
+        on_step=params.on_step,
     )
 
 
@@ -49,4 +53,5 @@ def restore_blind(
         strength=params.strength,
         num_steps=params.num_steps,
         seed=params.seed,
+        on_step=params.on_step,
     )

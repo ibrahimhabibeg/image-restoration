@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 import numpy as np
@@ -22,3 +23,30 @@ def array_to_pil(image: np.ndarray) -> Image.Image:
     clipped = np.clip(image, 0.0, 1.0)
     uint8_image = np.rint(clipped * 255.0).astype(np.uint8)
     return Image.fromarray(uint8_image, mode="RGB")
+
+
+def frames_to_gif(
+    frames: list[np.ndarray],
+    frame_ms: int = 120,
+    start_pause_ms: int = 800,
+    end_pause_ms: int = 1500,
+) -> bytes:
+    pil_frames = [array_to_pil(frame) for frame in frames]
+    if len(pil_frames) == 1:
+        durations = [end_pause_ms]
+    else:
+        durations = (
+            [start_pause_ms]
+            + [frame_ms] * (len(pil_frames) - 2)
+            + [end_pause_ms]
+        )
+    buf = io.BytesIO()
+    pil_frames[0].save(
+        buf,
+        format="GIF",
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=durations,
+        loop=0,
+    )
+    return buf.getvalue()

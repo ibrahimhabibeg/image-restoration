@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import numpy as np
 import torch
 
@@ -27,6 +29,7 @@ def run_dps(
     guidance_scale: float = 0.8,
     num_steps: int = 100,
     seed: int | None = None,
+    on_step: Callable[[np.ndarray], None] | None = None,
 ) -> np.ndarray:
     prior = get_prior()
     scheduler = prior.make_scheduler(num_steps)
@@ -40,8 +43,12 @@ def run_dps(
         generator.manual_seed(seed)
 
     x_t = torch.randn(y.shape, generator=generator, dtype=y.dtype).to(prior.device)
+    if on_step is not None:
+        on_step(torch_to_numpy(x_t, from_neg1_1=True))
 
-    for t in scheduler.timesteps:
+    timesteps = scheduler.timesteps
+    stride = max(1, len(timesteps) // 24)
+    for idx, t in enumerate(timesteps):
         x_in = x_t.detach().requires_grad_(True)
         noise_pred = prior.predict_noise(x_in, t)
 
@@ -67,5 +74,9 @@ def run_dps(
         ).prev_sample
 
         x_t = (x_prev - step_scale * grad).detach()
+        if on_step is not None and (
+            (idx + 1) % stride == 0 or idx == len(timesteps) - 1
+        ):
+            on_step(torch_to_numpy(x_t, from_neg1_1=True))
 
     return torch_to_numpy(x_t, from_neg1_1=True)
