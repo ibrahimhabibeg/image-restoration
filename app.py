@@ -208,7 +208,7 @@ def run_timed(fn, *args) -> tuple[np.ndarray, float]:
 def render_header() -> None:
     st.title("Image Restoration")
     st.caption(
-        "Practical Exam for the Image Processing course (CSC408) at Suez Canal University."
+        "Practical Project for the Image Processing course (CSC408) at Suez Canal University."
     )
     st.info(
         "Special thanks to the course instructor, **Prof. Ghada El Taweel**, for her guidance and support throughout the course."
