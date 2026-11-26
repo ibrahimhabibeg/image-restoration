@@ -1,0 +1,114 @@
+known:
+  Noiseless Gaussian Blur:
+    blur:
+      type: Gaussian
+      sigma: 2.0
+      kernel_size: 15
+    noise:
+      type: None
+    diffusion:
+      guidance_scale: 0.8
+      num_steps: 100
+
+  Gaussian Blur + Noise:
+    blur:
+      type: Gaussian
+      sigma: 2.0
+      kernel_size: 15
+    noise:
+      type: Gaussian
+      sigma: 0.04
+    diffusion:
+      guidance_scale: 0.8
+      num_steps: 100
+
+  Motion Blur + Noise:
+    blur:
+      type: Motion
+      length: 15
+      angle: 30.0
+    noise:
+      type: Gaussian
+      sigma: 0.03
+    diffusion:
+      guidance_scale: 0.8
+      num_steps: 100
+
+  Defocus + Poisson Noise:
+    blur:
+      type: Defocus
+      radius: 5
+    noise:
+      type: Poisson
+      peak: 40.0
+    diffusion:
+      guidance_scale: 0.8
+      num_steps: 100
+
+blind:
+  Heavy JPEG Compression:
+    blur:
+      type: None
+    gamma: null
+    noise:
+      type: None
+    salt_and_pepper: null
+    jpeg:
+      quality: 15
+    inverse:
+      assumed_blur:
+        type: None
+    wiener:
+      assumed_blur:
+        type: None
+      auto_k: true
+    diffusion:
+      strength: 0.25
+      num_steps: 50
+
+  Salt & Pepper Noise:
+    blur:
+      type: None
+    gamma: null
+    noise:
+      type: None
+    salt_and_pepper:
+      prob: 0.05
+    jpeg: null
+    inverse:
+      assumed_blur:
+        type: None
+    wiener:
+      assumed_blur:
+        type: None
+      auto_k: true
+    diffusion:
+      strength: 0.35
+      num_steps: 50
+
+  Compound Web Photo (Model Mismatch):
+    blur:
+      type: Gaussian
+      sigma: 1.2
+      kernel_size: 9
+    gamma: null
+    noise:
+      type: Gaussian
+      sigma: 0.03
+    salt_and_pepper: null
+    jpeg:
+      quality: 25
+    inverse:
+      assumed_blur:
+        type: Gaussian
+        sigma: 2.0
+        kernel_size: 15
+    wiener:
+      assumed_blur:
+        type: Gaussian
+        sigma: 2.0
+        kernel_size: 15
+      auto_k: true
+    diffusion:
+      strength: 0.30
+      num_steps: 50

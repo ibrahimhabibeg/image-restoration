@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
+import yaml
 
 from core.degradations import (
     BlurModel,
@@ -53,7 +54,86 @@ HELP = {
     "wiener_k": "Noise-to-signal power ratio K; smaller values sharpen more (risking noise), larger values smooth more.",
     "sdedit_strength": "Starting noise fraction t*; higher values erase heavier corruption at the cost of fidelity to the input.",
     "sdedit_steps": "Total DDIM schedule steps (actual steps run ≈ strength x sampling steps).",
+    "preset": "Load a curated demo scenario (sets degradation and restorer parameters automatically).",
 }
+
+PRESETS_PATH = Path(__file__).resolve().parent / "presets.yaml"
+
+
+def load_presets(path: Path = PRESETS_PATH) -> dict:
+    return yaml.safe_load(path.read_text()) or {}
+
+
+def _blur_state(prefix: str, cfg: dict) -> dict:
+    blur_type = cfg.get("type", "None")
+    state: dict = {f"{prefix}_blur_type": blur_type}
+    if blur_type == "Gaussian":
+        state[f"{prefix}_sigma"] = float(cfg.get("sigma", 1.5))
+        state[f"{prefix}_ksize"] = int(cfg.get("kernel_size", 15))
+    elif blur_type == "Motion":
+        state[f"{prefix}_length"] = int(cfg.get("length", 15))
+        state[f"{prefix}_angle"] = float(cfg.get("angle", 0.0))
+    elif blur_type == "Defocus":
+        state[f"{prefix}_radius"] = int(cfg.get("radius", 5))
+    return state
+
+
+def _noise_state(prefix: str, cfg: dict) -> dict:
+    noise_type = cfg.get("type", "None")
+    state: dict = {f"{prefix}_noise_type": noise_type}
+    if noise_type == "Gaussian":
+        state[f"{prefix}_noise_sigma"] = float(cfg.get("sigma", 0.05))
+    elif noise_type == "Poisson":
+        state[f"{prefix}_poisson_peak"] = float(cfg.get("peak", 50.0))
+    return state
+
+
+def preset_to_state(regime: str, cfg: dict) -> dict:
+    if regime == "Known Degradation":
+        diff = cfg.get("diffusion", {})
+        return {
+            **_blur_state("known_deg", cfg.get("blur", {})),
+            **_noise_state("known_deg", cfg.get("noise", {})),
+            "dps_scale": float(diff.get("guidance_scale", 0.8)),
+            "dps_steps": int(diff.get("num_steps", 100)),
+        }
+
+    gamma_cfg = cfg.get("gamma")
+    sp_cfg = cfg.get("salt_and_pepper")
+    jpeg_cfg = cfg.get("jpeg")
+    inv_cfg = cfg.get("inverse", {})
+    wie_cfg = cfg.get("wiener", {})
+    diff = cfg.get("diffusion", {})
+
+    state = {
+        **_blur_state("blind_deg", cfg.get("blur", {})),
+        **_noise_state("blind_deg", cfg.get("noise", {})),
+        "blind_gamma_on": gamma_cfg is not None,
+        "blind_sp_on": sp_cfg is not None,
+        "blind_jpeg_on": jpeg_cfg is not None,
+        **_blur_state("blind_inv", inv_cfg.get("assumed_blur", {})),
+        **_blur_state("blind_wiener", wie_cfg.get("assumed_blur", {})),
+        "blind_wiener_auto_k": bool(wie_cfg.get("auto_k", True)),
+        "sdedit_strength": float(diff.get("strength", 0.4)),
+        "sdedit_steps": int(diff.get("num_steps", 50)),
+    }
+    if gamma_cfg is not None:
+        state["blind_gamma"] = float(gamma_cfg.get("gamma", 2.2))
+    if sp_cfg is not None:
+        state["blind_sp_prob"] = float(sp_cfg.get("prob", 0.05))
+    if jpeg_cfg is not None:
+        state["blind_jpeg_q"] = int(jpeg_cfg.get("quality", 20))
+    if not state["blind_wiener_auto_k"] and "k" in wie_cfg:
+        state["blind_wiener_k"] = float(wie_cfg["k"])
+    return state
+
+
+def apply_preset(preset_key: str, regime: str, presets: dict[str, dict]) -> None:
+    name = st.session_state[preset_key]
+    if name not in presets:
+        return
+    for key, value in preset_to_state(regime, presets[name]).items():
+        st.session_state[key] = value
 
 
 def blur_controls(key_prefix: str, blur_help: str | None = None) -> BlurModel:
@@ -286,6 +366,19 @@ def main() -> None:
             st.number_input(
                 "Random seed", min_value=0, value=42, step=1, help=HELP["seed"]
             )
+        )
+        all_presets = load_presets()
+        presets = all_presets.get(
+            "known" if regime == "Known Degradation" else "blind", {}
+        )
+        preset_key = "known_preset" if regime == "Known Degradation" else "blind_preset"
+        st.selectbox(
+            "Preset",
+            ["Custom", *presets.keys()],
+            key=preset_key,
+            help=HELP["preset"],
+            on_change=apply_preset,
+            args=(preset_key, regime, presets),
         )
 
         clean_img = load_image(selected_path)
