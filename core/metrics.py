@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-import lpips
 import numpy as np
 import torch
 from skimage.metrics import peak_signal_noise_ratio, structural_similarity
+from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 
 
 @dataclass
@@ -24,16 +24,15 @@ def _get_device() -> torch.device:
 
 
 @lru_cache(maxsize=1)
-def _get_lpips_model() -> tuple[lpips.LPIPS, torch.device]:
+def _get_lpips_model() -> tuple[LearnedPerceptualImagePatchSimilarity, torch.device]:
     device = _get_device()
-    model = lpips.LPIPS(net="alex", verbose=False).to(device).eval()
+    model = LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=True).to(device).eval()
     return model, device
 
 
 def _to_lpips_tensor(image: np.ndarray, device: torch.device) -> torch.Tensor:
     clipped = np.clip(image, 0.0, 1.0).astype(np.float32)
-    tensor = torch.from_numpy(clipped).permute(2, 0, 1).unsqueeze(0)
-    return (tensor * 2.0 - 1.0).to(device)
+    return torch.from_numpy(clipped).permute(2, 0, 1).unsqueeze(0).to(device)
 
 
 def compute_psnr(clean: np.ndarray, restored: np.ndarray) -> float:
@@ -55,6 +54,7 @@ def compute_lpips(clean: np.ndarray, restored: np.ndarray) -> float:
     clean_t = _to_lpips_tensor(clean, device)
     restored_t = _to_lpips_tensor(restored, device)
     with torch.inference_mode():
+        model.reset()
         score = model(clean_t, restored_t)
     return float(score.item())
 
