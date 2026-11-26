@@ -201,7 +201,7 @@ def main() -> None:
             )
             with st.expander("Diffusion (DPS)", expanded=True):
                 guidance_scale = st.slider(
-                    "Guidance scale", 0.1, 2.0, 0.5, 0.05, key="dps_scale"
+                    "Guidance scale", 0.1, 2.0, 0.8, 0.05, key="dps_scale"
                 )
                 dps_steps = st.slider(
                     "Sampling steps", 50, 500, 100, 25, key="dps_steps"
