@@ -1,7 +1,9 @@
+import math
 import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 from core.degradations import (
@@ -92,45 +94,111 @@ def render_header() -> None:
 
 def render_results(results: dict) -> None:
     st.subheader("Restoration Results")
+    deg_m: MetricResult = results["degraded_metrics"]
+    methods = results["methods"]
+
     cols = st.columns(3)
-    for col, (name, image, metrics) in zip(cols, results["methods"]):
+    for col, (name, image, metrics) in zip(cols, methods):
         with col:
             with st.container(border=True):
                 st.markdown(f"**{name}**")
                 st.image(array_to_pil(image), width="stretch")
+                psnr_delta = (
+                    f"{metrics.psnr - deg_m.psnr:+.2f}"
+                    if math.isfinite(metrics.psnr) and math.isfinite(deg_m.psnr)
+                    else None
+                )
                 row1 = st.columns(2)
-                row1[0].metric("PSNR (dB)", f"{metrics.psnr:.2f}")
-                row1[1].metric("SSIM", f"{metrics.ssim:.4f}")
+                row1[0].metric(
+                    "PSNR (dB) ⬆️",
+                    f"{metrics.psnr:.2f}",
+                    delta=psnr_delta,
+                    delta_color="normal",
+                    help="Higher is better",
+                )
+                row1[1].metric(
+                    "SSIM ⬆️",
+                    f"{metrics.ssim:.4f}",
+                    delta=f"{metrics.ssim - deg_m.ssim:+.4f}",
+                    delta_color="normal",
+                    help="Higher is better",
+                )
                 row2 = st.columns(2)
-                row2[0].metric("LPIPS", f"{metrics.lpips:.4f}")
-                row2[1].metric("Time (s)", f"{metrics.runtime_sec:.3f}")
+                row2[0].metric(
+                    "LPIPS ⬇️",
+                    f"{metrics.lpips:.4f}",
+                    delta=f"{metrics.lpips - deg_m.lpips:+.4f}",
+                    delta_color="inverse",
+                    help="Lower is better",
+                )
+                row2[1].metric(
+                    "Time (s) ⬇️",
+                    f"{metrics.runtime_sec:.3f}",
+                    help="Lower is better",
+                )
 
     st.subheader("Quantitative Comparison")
-    deg_m: MetricResult = results["degraded_metrics"]
     rows = [
         {
             "Method": "Degraded",
-            "PSNR (dB)": round(deg_m.psnr, 2),
-            "SSIM": round(deg_m.ssim, 4),
-            "LPIPS": round(deg_m.lpips, 4),
-            "Time (s)": "—",
+            "PSNR (dB) ⬆️": deg_m.psnr,
+            "SSIM ⬆️": deg_m.ssim,
+            "LPIPS ⬇️": deg_m.lpips,
+            "Time (s) ⬇️": np.nan,
         }
     ]
-    for name, _, m in results["methods"]:
+    for name, _, m in methods:
         rows.append(
             {
                 "Method": name,
-                "PSNR (dB)": round(m.psnr, 2),
-                "SSIM": round(m.ssim, 4),
-                "LPIPS": round(m.lpips, 4),
-                "Time (s)": f"{m.runtime_sec:.3f}",
+                "PSNR (dB) ⬆️": m.psnr,
+                "SSIM ⬆️": m.ssim,
+                "LPIPS ⬇️": m.lpips,
+                "Time (s) ⬇️": m.runtime_sec,
             }
         )
-    st.dataframe(rows, width="stretch", hide_index=True)
+
+    df = pd.DataFrame(rows)
+    restorer_idx = df.index[1:]
+    highlight = "rgba(46, 160, 67, 0.25)"
+    styled = df.style.highlight_max(
+        subset=(restorer_idx, ["PSNR (dB) ⬆️", "SSIM ⬆️"]), color=highlight
+    ).highlight_min(subset=(restorer_idx, ["LPIPS ⬇️", "Time (s) ⬇️"]), color=highlight)
+
+    st.dataframe(
+        styled,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "PSNR (dB) ⬆️": st.column_config.NumberColumn(
+                "PSNR (dB) ⬆️",
+                help="Peak Signal-to-Noise Ratio — higher is better (pixel accuracy)",
+                format="%.2f",
+            ),
+            "SSIM ⬆️": st.column_config.NumberColumn(
+                "SSIM ⬆️",
+                help="Structural Similarity Index — higher is better (0 to 1)",
+                format="%.4f",
+            ),
+            "LPIPS ⬇️": st.column_config.NumberColumn(
+                "LPIPS ⬇️",
+                help="Learned Perceptual Image Patch Similarity — lower is better",
+                format="%.4f",
+            ),
+            "Time (s) ⬇️": st.column_config.NumberColumn(
+                "Time (s) ⬇️",
+                help="Execution time in seconds — lower is better",
+                format="%.3f",
+            ),
+        },
+    )
 
 
 def sample_picker(samples: list[Path]) -> Path:
-    if "selected_sample" not in st.session_state or st.session_state["selected_sample"] not in samples:
+    if (
+        "selected_sample" not in st.session_state
+        or st.session_state["selected_sample"] not in samples
+    ):
         st.session_state["selected_sample"] = samples[0]
 
     selected: Path = st.session_state["selected_sample"]
@@ -238,13 +306,13 @@ def main() -> None:
     render_header()
     st.subheader(f"Mode: {regime}")
 
-    preview_cols = st.columns(2)
-    with preview_cols[0]:
+    orig_col, deg_col, _ = st.columns([1, 1, 2])
+    with orig_col:
         st.markdown("**Original**")
-        st.image(array_to_pil(clean_img), width="stretch")
-    with preview_cols[1]:
+        st.image(array_to_pil(clean_img), width=256)
+    with deg_col:
         st.markdown("**Degraded**")
-        st.image(array_to_pil(degraded_img), width="stretch")
+        st.image(array_to_pil(degraded_img), width=256)
 
     if run_clicked:
         with st.spinner("Running restoration methods..."):
