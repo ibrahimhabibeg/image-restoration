@@ -96,14 +96,6 @@ class PoissonNoise(NoiseModel):
 
 
 @dataclass
-class LowLightGamma:
-    gamma: float = 2.2
-
-    def apply(self, image: np.ndarray) -> np.ndarray:
-        return np.power(np.clip(image, 0.0, 1.0), self.gamma).astype(np.float32)
-
-
-@dataclass
 class SaltAndPepperNoise:
     prob: float = 0.05
 
@@ -128,7 +120,7 @@ class JpegCompression:
         return np.asarray(decoded, dtype=np.float32) / 255.0
 
 
-DegradationStep = BlurModel | NoiseModel | LowLightGamma | SaltAndPepperNoise | JpegCompression
+DegradationStep = BlurModel | NoiseModel | SaltAndPepperNoise | JpegCompression
 
 
 def degrade_known(

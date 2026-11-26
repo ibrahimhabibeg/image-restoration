@@ -13,7 +13,6 @@ from core.degradations import (
     GaussianBlur,
     GaussianNoise,
     JpegCompression,
-    LowLightGamma,
     MotionBlur,
     NoBlur,
     NoNoise,
@@ -42,8 +41,6 @@ HELP = {
     "noise_type": "Sensor noise model added after blurring.",
     "noise_sigma": "Standard deviation of additive Gaussian noise on the [0, 1] pixel scale.",
     "poisson_peak": "Simulated photon count for Poisson (shot) noise; lower values mean heavier noise.",
-    "gamma_on": "Apply non-linear darkening (y = x^gamma) to simulate low-light / crushed contrast.",
-    "gamma": "Gamma exponent (>1 darkens the image and compresses shadows).",
     "sp_on": "Randomly corrupt pixels to pure black (0) or pure white (1).",
     "sp_prob": "Fraction of image pixels replaced with salt (1) or pepper (0).",
     "jpeg_on": "Encode and decode the image with lossy JPEG compression.",
@@ -98,7 +95,6 @@ def preset_to_state(regime: str, cfg: dict) -> dict:
             "dps_steps": int(diff.get("num_steps", 100)),
         }
 
-    gamma_cfg = cfg.get("gamma")
     sp_cfg = cfg.get("salt_and_pepper")
     jpeg_cfg = cfg.get("jpeg")
     inv_cfg = cfg.get("inverse", {})
@@ -108,7 +104,6 @@ def preset_to_state(regime: str, cfg: dict) -> dict:
     state = {
         **_blur_state("blind_deg", cfg.get("blur", {})),
         **_noise_state("blind_deg", cfg.get("noise", {})),
-        "blind_gamma_on": gamma_cfg is not None,
         "blind_sp_on": sp_cfg is not None,
         "blind_jpeg_on": jpeg_cfg is not None,
         **_blur_state("blind_inv", inv_cfg.get("assumed_blur", {})),
@@ -117,8 +112,6 @@ def preset_to_state(regime: str, cfg: dict) -> dict:
         "sdedit_strength": float(diff.get("strength", 0.4)),
         "sdedit_steps": int(diff.get("num_steps", 50)),
     }
-    if gamma_cfg is not None:
-        state["blind_gamma"] = float(gamma_cfg.get("gamma", 2.2))
     if sp_cfg is not None:
         state["blind_sp_prob"] = float(sp_cfg.get("prob", 0.05))
     if jpeg_cfg is not None:
@@ -394,16 +387,6 @@ def main() -> None:
             deg_blur = blur_controls("blind_deg")
             if not isinstance(deg_blur, NoBlur):
                 steps.append(deg_blur)
-            if st.checkbox(
-                "Low-Light / Gamma",
-                value=False,
-                help=HELP["gamma_on"],
-                key="blind_gamma_on",
-            ):
-                gamma = st.slider(
-                    "Gamma", 1.0, 4.0, 2.2, 0.1, help=HELP["gamma"], key="blind_gamma"
-                )
-                steps.append(LowLightGamma(gamma=gamma))
             deg_noise = noise_controls("blind_deg")
             if not isinstance(deg_noise, NoNoise):
                 steps.append(deg_noise)

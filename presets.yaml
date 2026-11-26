@@ -49,7 +49,6 @@ blind:
   Heavy JPEG Compression:
     blur:
       type: None
-    gamma: null
     noise:
       type: None
     salt_and_pepper: null
@@ -69,7 +68,6 @@ blind:
   Salt & Pepper Noise:
     blur:
       type: None
-    gamma: null
     noise:
       type: None
     salt_and_pepper:
@@ -91,7 +89,6 @@ blind:
       type: Gaussian
       sigma: 1.2
       kernel_size: 9
-    gamma: null
     noise:
       type: Gaussian
       sigma: 0.03
