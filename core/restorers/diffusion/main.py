@@ -4,6 +4,8 @@ import numpy as np
 
 from core.degradations import BlurModel, NoiseModel
 
+from .sdedit import run_sdedit
+
 
 @dataclass
 class DiffusionParams:
@@ -32,4 +34,10 @@ def restore_blind(
     degraded_img: np.ndarray,
     params: BlindDiffusionParams | None = None,
 ) -> np.ndarray:
-    return degraded_img.copy()
+    params = params if params is not None else BlindDiffusionParams()
+    return run_sdedit(
+        degraded_img,
+        strength=params.strength,
+        num_steps=params.num_steps,
+        seed=params.seed,
+    )
