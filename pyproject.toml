@@ -1,0 +1,11 @@
+[project]
+name = "image-restoration"
+version = "0.1.0"
+description = "Image restoration showcase comparing Inverse Filter, Wiener Filter, and Diffusion Models"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.4.6",
+    "pillow>=13.0.0",
+    "streamlit>=1.67.0",
+]
