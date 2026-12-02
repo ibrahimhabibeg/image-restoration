@@ -355,8 +355,16 @@ def main() -> None:
         st.stop()
 
     with st.sidebar:
-        regime = st.radio(
-            "Regime", ["Known Degradation", "Blind Degradation"], help=HELP["regime"]
+        regime = (
+            st.segmented_control(
+                "Regime",
+                ["Known Degradation", "Blind Degradation"],
+                default="Known Degradation",
+                format_func=lambda s: s.split()[0],
+                help=HELP["regime"],
+                width="stretch",
+            )
+            or "Known Degradation"
         )
         selected_path = sample_picker(samples)
         seed = int(
